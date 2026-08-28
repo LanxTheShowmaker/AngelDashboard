@@ -44,7 +44,68 @@ async function getBotGuilds(){
 
 app.get("/", (req,res)=>{
     if(req.session.user) return res.redirect("/dashboard");
-    res.send(`<html><head><title>A.N.G.E.L. Dashboard</title><style>body{font-family:system-ui;background:#0f0f12;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0} a{background:#9b8ecf;color:white;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600} h1{color:#9b8ecf}</style></head><body><h1>✦ A.N.G.E.L. Dashboard</h1><p>Heavenly service — per-guild configurator</p><a href="/login">Login with Discord</a><p style="margin-top:12px;color:#94a3b8">Separate from bot working dir • Finds every owned server with perms</p></body></html>`);
+    res.send(`<html><head><title>A.N.G.E.L. Dashboard</title><style>body{font-family:system-ui;background:#0f0f12;color:#e2e8f0;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0} a{background:#9b8ecf;color:white;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600} h1{color:#9b8ecf} a.demo{background:transparent;border:1px solid #334155;color:#cbd5e1}</style></head><body><h1>✦ A.N.G.E.L. Dashboard</h1><p>Heavenly service — per-guild configurator</p><a href="/login">Login with Discord</a> <a class="demo" href="/demo">View Demo (no login)</a><p style="margin-top:12px;color:#94a3b8">Separate from bot working dir • Finds every owned server with perms</p>${!CLIENT_SECRET ? '<p style="color:#f87171;margin-top:8px">⚠ OAuth not configured — use Demo or set CLIENT_SECRET in .env</p>' : ''}</body></html>`);
+});
+
+// --- DEMO VARIANT (no OAuth) ---
+const DEMO_GUILDS = [
+    { id:"111111111111111111", name:"Cryx Designs", icon:"a_abc123", owner:true, bot:true, panels:4, configured:true },
+    { id:"222222222222222222", name:"Heavenly Café", icon:null, owner:true, bot:true, panels:2, configured:true },
+    { id:"333333333333333333", name:"Pixel Atelier", icon:"bcd234", owner:true, bot:false, panels:0, configured:false },
+];
+app.get("/demo", async (req,res)=>{
+    let html = `<html><head><title>Demo — A.N.G.E.L.</title><style>
+        body{font-family:system-ui;background:#0f0f12;color:#e2e8f0;max-width:900px;margin:0 auto;padding:24px}
+        h1{color:#9b8ecf} .guild{background:#1e1e22;border:1px solid #2a2a30;border-radius:12px;padding:16px;margin:12px 0;display:flex;align-items:center;gap:16px}
+        .guild img{width:64px;height:64px;border-radius:12px;background:#2a2a30}
+        .badge{padding:4px 8px;border-radius:999px;font-size:12px;font-weight:600}
+        .live{background:#6ee7b7;color:#0f0f12} .missing{background:#f87171;color:white} .demo{padding:4px 8px;border-radius:999px;background:#334155;color:#cbd5e1;font-size:11px}
+        a.btn{background:#9b8ecf;color:white;padding:8px 16px;border-radius:8px;text-decoration:none;font-weight:600}
+        a.invite{background:#5865F2}
+        </style></head><body>
+        <h1>✦ Demo — Your Servers <span class="demo">DEMO MODE • No login required</span></h1>
+        <p>Mock of <b>finds every owned server with perms</b> • <b>3</b> owned, <b>2</b> with bot, 1 needs invite.</p>
+        <p><a href="/">← Home</a> • <a href="/login" style="color:#94a3b8">Try real OAuth</a></p>
+        <h2>With A.N.G.E.L. — Configurable</h2>`;
+    for(const g of DEMO_GUILDS.filter(x=>x.bot)){
+        html += `<div class="guild"><img src="https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png" onerror="this.style.display='none'"><div style="flex:1"><b>${g.name}</b><br><span style="color:#94a3b8">${g.id}</span><br><span class="badge live">Live</span> ${g.panels} panels • ${g.configured?'configured':'not configured'}</div><a class="btn" href="/demo/guild/${g.id}">Configure →</a></div>`;
+    }
+    html += `<h2>Without Bot</h2>`;
+    for(const g of DEMO_GUILDS.filter(x=>!x.bot)){
+        html += `<div class="guild"><img src="https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png" onerror="this.style.display='none'"><div style="flex:1"><b>${g.name}</b><br><span style="color:#94a3b8">${g.id}</span><br><span class="badge missing">Invite needed</span></div><a class="btn invite" href="#">Invite (demo)</a></div>`;
+    }
+    html += `<div style="margin-top:24px;background:#1e1e22;border:1px solid #2a2a30;border-radius:12px;padding:16px"><h3>What Demo Shows</h3><ul style="color:#cbd5e1"><li>OAuth guild discovery (MANAGE_GUILD) → bot guild intersect</li><li>Per-guild panel/ticket/automod config (mock data)</li><li>Separate from bot dir, 0.0.0.0:9875</li></ul></div></body></html>`;
+    res.send(html);
+});
+app.get("/demo/guild/:id", async (req,res)=>{
+    const g = DEMO_GUILDS.find(x=>x.id===req.params.id);
+    if(!g) return res.status(404).send("Demo guild not found");
+    if(!g.bot) return res.send(`<html><body style="font-family:system-ui;background:#0f0f12;color:#e2e8f0;padding:24px"><h1>${g.name} — Not installed</h1><p>Demo: bot not in this guild. In real mode you'd see an Invite button.</p><p><a href="/demo">← Back to demo</a></p></body></html>`);
+    const mockPanels = [
+        { panelType:"ORDER", enabled:true, channelId:"123", title:"Place Your Order" },
+        { panelType:"ASSISTANCE", enabled:true, channelId:"124", title:"Assistance" },
+        { panelType:"REGULATIONS", enabled:false, channelId:null, title:"Regulations" },
+        { panelType:"DASHBOARD", enabled:true, channelId:"125", title:"Dashboard" },
+    ];
+    const mockTypes = [{key:"uniform", displayName:"Uniform", emoji:"👕"}, {key:"gfx", displayName:"GFX", emoji:"🎨"}];
+    const mockAutomod = { enabled:true, detectors:{ spam:{enabled:true}, words:{enabled:true, rules:[{phrase:"badword", match:"phrase"}]} }, whitelistDomains:["example.com"] };
+    let html = `<html><head><title>Demo Config ${g.name}</title><style>
+        body{font-family:system-ui;background:#0f0f12;color:#e2e8f0;max-width:900px;margin:0 auto;padding:24px}
+        h1{color:#9b8ecf} .card{background:#1e1e22;border:1px solid #2a2a30;border-radius:12px;padding:16px;margin:12px 0}
+        input,textarea,select{width:100%;padding:8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0}
+        button{background:#9b8ecf;color:white;padding:10px 18px;border:none;border-radius:8px;font-weight:600}
+        a{color:#7dd3fc} pre{background:#0f172a;padding:12px;border-radius:8px;overflow:auto}
+        </style></head><body>
+        <h1>✦ Demo Configure — ${g.name} <span style="font-size:14px;background:#334155;padding:4px 8px;border-radius:999px">DEMO</span></h1>
+        <p><a href="/demo">← Back to demo guild list</a> • This is mock data — no DB writes</p>
+        <div class="card"><h3>GuildConfig (mock)</h3><p>Log: #server-log • ModLog: #mod-log • Welcome: #welcome • Prefix: !</p><button onclick="alert('Demo: would save GuildConfig')">Save (demo)</button></div>
+        <div class="card"><h3>Panels (${mockPanels.length})</h3>`;
+    for(const p of mockPanels) html += `<div style="border:1px solid #334155;border-radius:8px;padding:12px;margin:8px 0"><b>${p.panelType}</b> — ${p.enabled?'🟢 Enabled':'🔴 Disabled'} — Channel: ${p.channelId??"—"} — ${p.title}<br><small><a href="#" onclick="alert('Demo: edit panel');return false">Edit</a> • <a href="#" onclick="alert('Demo: preview panel');return false">Preview</a> • <a href="#" onclick="alert('Demo: deploy panel');return false">Deploy</a></small></div>`;
+    html += `</div><div class="card"><h3>TicketTypes (${mockTypes.length})</h3>${mockTypes.map(t=>`<div>• ${t.emoji} <b>${t.displayName}</b> (\`${t.key}\`)</div>`).join("")}<p><a href="#" onclick="alert('Demo: manage types');return false">Manage types →</a></p></div>
+        <div class="card"><h3>Automod (mock)</h3><pre>${JSON.stringify(mockAutomod,null,2)}</pre><p><a href="#" onclick="alert('Demo: edit automod JSON');return false">Edit automod</a></p></div>
+        <div class="card"><h3>Modules</h3><pre>{"moderation":true,"automod":true,"leveling":true,"economy":true}</pre></div>
+        </body></html>`;
+    res.send(html);
 });
 
 app.get("/login", (req,res)=>{
